@@ -15,11 +15,12 @@
 
 ## 本地打开
 
-`index.html` 和 `music.m4a` 需要放在同一目录，直接双击 `index.html` 即可。页面除音乐外全部内嵌，无外部依赖。
+`index.html`、`tree-scene.html` 和 `music.m4a` 需要放在同一目录，直接双击 `index.html` 即可，无外部依赖。首次打开时圣诞树场景和音乐会稍后加载。
 
 ## 文件
 
-- `index.html`：完整页面，内嵌圣诞树场景、烟花、手写祝福和脚本
+- `index.html`：跨年主页面，包含烟花、手写祝福、倒计时与音乐控制
+- `tree-scene.html`：可放大的 3D 粒子圣诞树场景（由 `index.html` 通过 iframe 载入）
 - `music.m4a`：背景音乐
 - `README.md`：说明
 
@@ -27,4 +28,4 @@
 
 - 背景音乐：刘德华《恭喜发财》。音频文件由项目维护者提供，版权归原权利人所有；公开发布前请确认拥有相应的传播授权。
 - 手写英文字体数据：Hershey Script Simplex（James Hurt JHF distribution），许可致谢见页面源码内。
-- 圣诞树场景与手写动画参考了随附的节日页面素材；Three.js（MIT）及其他第三方致谢保留在页面源码内。
+- 圣诞树场景与手写动画参考了随附的节日页面素材；Three.js（MIT）及其他第三方致谢保留在 `tree-scene.html` / `index.html` 源码内。
