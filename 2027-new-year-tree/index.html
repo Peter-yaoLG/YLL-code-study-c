@@ -550,7 +550,8 @@
     pointer-events:none;
     transition:opacity .35s ease;
   }
-  body.tree-ready .tree-hit{
+  body.tree-ready .tree-hit,
+  body.tree-awaiting .tree-hit{
     opacity:1;
     visibility:visible;
     pointer-events:auto;
@@ -708,6 +709,7 @@
   @media (max-width:900px) and (orientation:portrait){
     .masthead{display:none;}
     .tree-focus-hint{display:none;}
+    body.tree-awaiting .tree-hit{align-items:center;}
     .stage{
       display:block;
       height:100vh;
@@ -853,7 +855,7 @@
 <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
 <div class="spotlight" id="spotlight" aria-hidden="true"></div>
 <div class="tree-stage" id="tree-stage">
-  <iframe class="tree-frame" id="tree-frame" title="可以点击放大的 3D 粒子圣诞树" data-src="tree-scene.html" tabindex="-1"></iframe>
+<iframe class="tree-frame" id="tree-frame" title="可以点击放大的 3D 粒子圣诞树" data-src="tree-scene.html?v=2" tabindex="-1"></iframe>
 </div>
 <canvas id="scene" role="img" aria-label="夜空中的星星与跨年烟花。">
   2027 新年烟花。此页面需要开启 JavaScript 才能看到粒子与烟花效果。
@@ -916,8 +918,8 @@
 <button class="music-toggle" id="music-toggle" type="button" aria-pressed="false" title="背景音乐：刘德华《恭喜发财》">
   <span class="music-icon" aria-hidden="true">♪</span><span id="music-label">开启音乐</span>
 </button>
-<button class="tree-hit" id="tree-hit" type="button" aria-label="放大圣诞树">
-  <span class="tree-hit-label" aria-hidden="true">点击放大</span>
+<button class="tree-hit" id="tree-hit" type="button" aria-label="点击礼盒，生成圣诞树">
+  <span class="tree-hit-label" aria-hidden="true">点击礼盒，生成圣诞树</span>
 </button>
 <div class="tree-focus-ui" id="tree-focus-ui" aria-hidden="true" inert>
   <button class="tree-focus-close" id="tree-focus-close" type="button" aria-label="关闭圣诞树放大视图">返回跨年</button>
@@ -1014,6 +1016,7 @@
 const latinStrokes = {"H":[24,[[[7,-14],[5,-15],[4,-17],[4,-18],[5,-20],[7,-21],[8,-21],[10,-20],[11,-18],[11,-16],[10,-12],[8,-6],[6,-2],[4,0],[2,0],[1,-1],[1,-3]],[[7,-9],[16,-12],[18,-13],[21,-15],[23,-17],[24,-19],[24,-20],[23,-21],[22,-21],[20,-19],[18,-15],[16,-9],[15,-4],[15,-1],[16,0],[17,0],[19,-1],[20,-2],[22,-5]]]],"a":[16,[[[9,-6],[8,-8],[6,-9],[4,-9],[2,-8],[1,-7],[0,-5],[0,-3],[1,-1],[3,0],[5,0],[7,-1],[8,-3],[10,-9],[9,-4],[9,-1],[10,0],[11,0],[13,-1],[14,-2],[16,-5]]]],"p":[15,[[[0,-5],[2,-8],[3,-10],[2,-6],[-4,12]],[[2,-6],[3,-8],[5,-9],[7,-9],[9,-8],[10,-6],[10,-4],[9,-2],[8,-1],[6,0]],[[2,-1],[4,0],[7,0],[10,-1],[12,-2],[15,-5]]]],"y":[15,[[[0,-5],[2,-9],[0,-3],[0,-1],[1,0],[3,0],[5,-1],[7,-3],[9,-6]],[[10,-9],[4,9],[3,11],[1,12],[0,11],[0,9],[1,6],[4,3],[7,1],[9,0],[12,-2],[15,-5]]]],"N":[24,[[[5,-14],[3,-15],[2,-17],[2,-18],[3,-20],[5,-21],[6,-21],[8,-20],[9,-18],[9,-16],[8,-11],[7,-7],[5,0]],[[7,-7],[10,-15],[12,-19],[13,-20],[15,-21],[17,-21],[19,-20],[20,-18],[20,-16],[19,-11],[17,-4],[17,-1],[18,0],[19,0],[21,-1],[22,-2],[24,-5]]]],"e":[10,[[[1,-2],[3,-3],[4,-4],[5,-6],[5,-8],[4,-9],[3,-9],[1,-8],[0,-6],[0,-3],[1,-1],[3,0],[5,0],[7,-1],[8,-2],[10,-5]]]],"w":[21,[[[3,-9],[1,-7],[0,-4],[0,-2],[1,0],[3,0],[5,-1],[7,-3]],[[9,-9],[7,-3],[7,-1],[8,0],[10,0],[12,-1],[14,-3],[15,-6],[15,-9]],[[15,-9],[16,-5],[17,-4],[19,-4],[21,-5]]]],"Y":[23,[[[5,-14],[3,-15],[2,-17],[2,-18],[3,-20],[5,-21],[6,-21],[8,-20],[9,-18],[9,-16],[8,-12],[7,-9],[6,-5],[6,-3],[7,-1],[8,0],[10,0],[12,-1],[14,-3],[16,-6],[17,-8],[19,-14]],[[21,-21],[19,-14],[16,-4],[14,2],[12,7],[10,11],[8,12],[7,11],[7,9],[8,6],[10,3],[13,0],[16,-2],[21,-5]]]],"r":[13,[[[0,-5],[2,-8],[3,-10],[3,-8],[6,-8],[7,-7],[7,-5],[6,-2],[6,-1],[7,0],[8,0],[10,-1],[11,-2],[13,-5]]]]," ":[10,[]]};
 </script>
 <script>
+
 (() => {
   'use strict';
 
@@ -1094,7 +1097,9 @@ const latinStrokes = {"H":[24,[[[7,-14],[5,-15],[4,-17],[4,-18],[5,-20],[7,-21],
   let celebrating = false;
   let remainingMs = TARGET_MS - nowMs();
   let focusOpen = false;
-  let treeFrameLoaded = false;
+  let treeSceneReady = false;
+  let treeGenerated = false;
+  let treeGenerationStarted = false;
 
   /* ============================================================
      发光贴图
@@ -1755,10 +1760,35 @@ const latinStrokes = {"H":[24,[[[7,-14],[5,-15],[4,-17],[4,-18],[5,-20],[7,-21],
   /* ============================================================
      圣诞树：加载嵌入式场景、点击放大与返回
      ============================================================ */
-  function markTreeReady() {
-    if (treeFrameLoaded) return;
-    treeFrameLoaded = true;
+  function updateTreePrompt() {
+    if (!treeHit) return;
+    const label = treeHit.querySelector('.tree-hit-label');
+    if (treeGenerated) {
+      if (label) label.textContent = '点击放大';
+      treeHit.setAttribute('aria-label', '放大圣诞树');
+    } else {
+      if (label) label.textContent = '点击礼盒，生成圣诞树';
+      treeHit.setAttribute('aria-label', '点击礼盒，生成圣诞树');
+    }
+  }
+
+  function markTreeSceneReady() {
+    if (treeSceneReady) return;
+    treeSceneReady = true;
+    if (!treeGenerated) {
+      document.body.classList.add('tree-awaiting');
+      updateTreePrompt();
+    }
+    computeLayout();
+  }
+
+  function markTreeGenerated() {
+    treeSceneReady = true;
+    if (treeGenerated) return;
+    treeGenerated = true;
+    document.body.classList.remove('tree-awaiting', 'tree-generating');
     document.body.classList.add('tree-ready');
+    updateTreePrompt();
     computeLayout();
   }
 
@@ -1790,27 +1820,42 @@ const latinStrokes = {"H":[24,[[[7,-14],[5,-15],[4,-17],[4,-18],[5,-20],[7,-21],
     if (stageElement) stageElement.inert = false;
     if (mastheadElement) mastheadElement.inert = false;
     lastFrameStamp = performance.now();
-    if (treeHit) treeHit.focus({ preventScroll: true });
+    if (treeHit && treeGenerated) treeHit.focus({ preventScroll: true });
+  }
+
+  function sendTreeMessage(message) {
+    if (!treeFrame || !treeFrame.contentWindow) return;
+    try {
+      treeFrame.contentWindow.postMessage(message, '*');
+    } catch (error) { /* noop */ }
+  }
+
+  function startTreeGeneration() {
+    if (treeGenerated || treeGenerationStarted || !treeSceneReady) return;
+    treeGenerationStarted = true;
+    document.body.classList.remove('tree-awaiting');
+    document.body.classList.add('tree-generating');
+    openTreeFocus();
+    sendTreeMessage({ type: 'ny-tree-start' });
   }
 
   function setupTree() {
-    if (treeHit) treeHit.addEventListener('click', openTreeFocus);
-    if (treeFocusClose) treeFocusClose.addEventListener('click', closeTreeFocus);
-    if (treeFrame) {
-      treeFrame.addEventListener('load', () => {
-        // 视频/文件跨源时取不到 contentDocument，此时以子页面发来的 ready 消息为准。
-        try {
-          if (!treeFrameLoaded && treeFrame.contentDocument && treeFrame.contentDocument.title === 'Merry Christmas') {
-            markTreeReady();
-          }
-        } catch (error) { /* 等待 ny-tree-ready 消息 */ }
+    if (treeHit) {
+      treeHit.addEventListener('click', () => {
+        if (treeGenerated) openTreeFocus();
+        else startTreeGeneration();
       });
     }
+    if (treeFocusClose) treeFocusClose.addEventListener('click', closeTreeFocus);
     window.addEventListener('message', event => {
       if (!event.data) return;
       if (treeFrame && event.source && event.source !== treeFrame.contentWindow) return;
-      if (event.data.type === 'ny-tree-ready') {
-        markTreeReady();
+      if (event.data.type === 'ny-tree-scene') {
+        markTreeSceneReady();
+        return;
+      }
+      if (event.data.type === 'ny-tree-generated') {
+        markTreeGenerated();
         return;
       }
       if (event.data.type !== 'ny-tree-close') return;
@@ -1822,6 +1867,7 @@ const latinStrokes = {"H":[24,[[[7,-14],[5,-15],[4,-17],[4,-18],[5,-20],[7,-21],
         closeTreeFocus();
       }
     });
+    updateTreePrompt();
     if (treeFrame && treeFrame.dataset.src) {
       treeFrame.src = treeFrame.dataset.src;
     }

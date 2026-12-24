@@ -2871,9 +2871,32 @@ const noelPhotoFrames = (() => {
 
   const playIntroButton = document.getElementById('play-intro');
   let previousFrame;
-  let animationTime = ready;
+  const WAIT_AT = 0.4;
+  let waitingForGift = !reducedMotion.matches;
+  let animationTime = waitingForGift ? WAIT_AT : ready;
   let playingIntro = false;
+  let generationStarted = false;
   let greetingStarted = false;
+
+  function notifyParent(type, detail) {
+    if (!window.parent || window.parent === window) return;
+    window.parent.postMessage(Object.assign({ type }, detail || {}), '*');
+  }
+
+  function startGeneration() {
+    if (!waitingForGift || generationStarted) return;
+    generationStarted = true;
+    waitingForGift = false;
+    playingIntro = true;
+    previousFrame = undefined;
+    updateIntroButton();
+  }
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    if (!event.data || event.data.type !== 'ny-tree-start') return;
+    startGeneration();
+  });
 
   function updateIntroButton() {
     playIntroButton.hidden = !reducedMotion.matches && (!(diamond || golden) || recording);
@@ -2896,6 +2919,11 @@ const noelPhotoFrames = (() => {
   });
   reducedMotion.addEventListener('change', () => {
     playingIntro = false;
+    if (reducedMotion.matches && waitingForGift) {
+      waitingForGift = false;
+      animationTime = ready;
+      previousFrame = undefined;
+    }
     updateIntroButton();
   });
   updateIntroButton();
@@ -2904,7 +2932,7 @@ const noelPhotoFrames = (() => {
     if (recording && !window.noelVideoFrame) return;
     const delta = previousFrame === undefined ? 0 : Math.min((now - previousFrame) / 1000, 0.25);
     previousFrame = now;
-    const animate = recording || !reducedMotion.matches || playingIntro;
+    const animate = !waitingForGift && (recording || !reducedMotion.matches || playingIntro);
     if (animate) animationTime += delta;
     if (playingIntro && animationTime >= ready) {
       playingIntro = false;
@@ -2914,7 +2942,7 @@ const noelPhotoFrames = (() => {
     motion.value = animate ? 1 : 0;
     clock.value = motion.value ? animationTime : 0;
     sceneYaw.value = noelInput.yaw * 0.73 + 0.27 * Math.sin(clock.value * 0.30);
-    intro.value = motion.value ? clock.value : ready;
+    intro.value = waitingForGift ? animationTime : (motion.value ? animationTime : ready);
     const elapsed = intro.value;
     if (recording && elapsed > ready) {
       const orbitTime = elapsed - ready;
@@ -2925,6 +2953,7 @@ const noelPhotoFrames = (() => {
     if (!greetingStarted && elapsed >= ready) {
       greetingStarted = true;
       document.dispatchEvent(new CustomEvent('noel:tree-ready', { detail: now }));
+      notifyParent('ny-tree-generated');
     }
     stepBrush(now, elapsed);
     if (diamondShow) {
@@ -2967,6 +2996,7 @@ const noelPhotoFrames = (() => {
   resize();
   new ResizeObserver(resize).observe(canvas);
   renderer.setAnimationLoop(frame);
+  notifyParent('ny-tree-scene');
 })();
 
 </script>
@@ -2992,17 +3022,6 @@ const noelPhotoFrames = (() => {
     if (clean) parent.postMessage({ type: 'ny-tree-close' }, '*');
   }, true);
   window.addEventListener('pointercancel', function () { down = null; }, true);
-})();
-</script>
-<script>
-(function () {
-  function notifyReady() {
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'ny-tree-ready' }, '*');
-    }
-  }
-  if (document.readyState === 'complete') notifyReady();
-  else window.addEventListener('load', notifyReady, { once: true });
 })();
 </script>
 </body></html>
